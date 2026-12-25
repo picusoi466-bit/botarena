@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="BotArena: deterministic sealed-bid duels between autonomous bots — live arena, seed replay, round-robin leaderboard, version comparison and a developer page.">
+<title>BotArena — replayable duel arena for autonomous bots</title>
+<style>
+  :root{--bg:#0d1020;--panel:#171b31;--panel2:#1f2442;--ink:#f2f4ff;--mut:#9aa3c7;--line:#2c3358;
+    --gold:#ffb020;--pink:#ff5d8f;--mint:#37d99a;--cyan:#4cc9f0;--violet:#9b8cff;--red:#ff6b6b}
+  *{box-sizing:border-box} body{margin:0;background:radial-gradient(1100px 520px at 20% -10%,#26306b 0,var(--bg) 55%);
+    color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:1240px;margin:0 auto;padding:14px 18px 26px}
+  header{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .logo{font-size:34px;font-weight:900;letter-spacing:.5px}
+  .logo .a{color:var(--gold)} .logo .b{color:var(--cyan)}
+  .tag{color:var(--mut);font-size:14px;max-width:520px}
+  .seedhash{margin-left:auto;text-align:right;background:#10142a;border:1px solid var(--line);
+    border-radius:12px;padding:6px 14px}
+  .seedhash .k{font-size:11px;letter-spacing:2px;color:var(--mut)}
+  .seedhash .v{font:700 30px/1.15 ui-monospace,Consolas,monospace;color:var(--gold)}
+  .seedhash .h{font:700 19px/1.2 ui-monospace,Consolas,monospace;color:var(--cyan)}
+  nav{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}
+  nav button,.btn{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:999px;
+    padding:8px 18px;font-size:15px;font-weight:700;cursor:pointer}
+  nav button.on{background:var(--gold);color:#1a1400;border-color:var(--gold)}
+  .btn:hover,nav button:hover{filter:brightness(1.15)} .btn.primary{background:var(--mint);color:#04240f;border-color:var(--mint)}
+  .btn:disabled{opacity:.45;cursor:default}
+  .panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);
+    border-radius:16px;padding:16px 18px;margin-bottom:14px}
+  .controls{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+  label{font-size:12px;letter-spacing:1.2px;color:var(--mut);display:block;margin-bottom:4px;text-transform:uppercase}
+  select,input[type=text],textarea{background:#0e1226;color:var(--ink);border:1px solid var(--line);
+    border-radius:9px;padding:8px 10px;font-size:15px}
+  .versus{display:grid;grid-template-columns:1fr 300px 1fr;gap:14px;align-items:stretch;margin-top:14px}
+  .botcard{border-radius:14px;padding:14px 16px;background:#12162c;border:2px solid var(--line)}
+  .botcard.winner{border-color:var(--mint);box-shadow:0 0 0 2px #37d99a55,0 8px 24px #0008}
+  .botname{font-size:27px;font-weight:900} .seat{color:var(--mut);font-size:12px;letter-spacing:1.6px}
+  .bigscore{font-size:52px;font-weight:900;line-height:1} .bidline{font-size:20px;margin-top:6px}
+  .bidline b{font:700 26px ui-monospace,Consolas,monospace}
+  .capbar{height:14px;background:#262c50;border-radius:7px;overflow:hidden;margin:8px 0 4px}
+  .capfill{height:100%;border-radius:7px;transition:width .35s}
+  .orderbox{text-align:center;background:#0e1226;border:1px dashed var(--gold);border-radius:14px;padding:12px}
+  .orderbox .no{color:var(--gold);font-weight:800;letter-spacing:1.5px;font-size:13px}
+  .orderbox .size{font-size:44px;font-weight:900;line-height:1.05}
+  .orderbox .meta{color:var(--mut);font-size:15px} .orderbox .meta b{color:var(--ink)}
+  .why{margin-top:12px;background:#0e2a1e;border:1px solid #1f6b4a;border-radius:11px;padding:10px 14px;font-size:17px}
+  .why b{color:var(--mint)}
+  .strip{display:grid;grid-template-columns:repeat(30,1fr);gap:3px;margin-top:12px}
+  .cell{height:30px;border-radius:5px;background:#232949;color:#c8cff2;font:700 11px/30px ui-monospace,monospace;
+    text-align:center;border:1px solid transparent}
+  .cell.cur{border-color:#fff;box-shadow:0 0 0 1px #fff}
+  .cell.w1{background:#5a4310}.cell.w2{background:#123a4d}.cell.none{background:#2a2440;color:#8b93b8}
+  .striphead{display:flex;justify-content:space-between;color:var(--mut);font-size:12px;letter-spacing:1.2px;margin-top:12px}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  th{color:var(--mut);text-align:left;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;padding:6px 8px;border-bottom:1px solid var(--line)}
+  td{padding:7px 8px;border-bottom:1px solid #232949} tr.cur td{background:#26306b}
+  .num{font-family:ui-monospace,Consolas,monospace;text-align:right} th.num{text-align:right}
+  .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:-1px}
+  .rank1{color:var(--gold);font-weight:900;font-size:20px}
+  h2{margin:2px 0 10px;font-size:24px} h3{margin:14px 0 6px;font-size:17px;color:var(--cyan)}
+  .mut{color:var(--mut)} .small{font-size:13px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  pre{background:#0a0d1d;border:1px solid var(--line);border-radius:11px;padding:12px 14px;overflow:auto;
+    font:13.5px/1.5 ui-monospace,Consolas,monospace;color:#cfe8ff;margin:0}
+  .bigseed{font:900 54px/1.1 ui-monospace,Consolas,monospace;color:var(--gold)}
+  .bighash{font:900 40px/1.15 ui-monospace,Consolas,monospace;color:var(--cyan);word-break:break-all}
+  input[type=range]{width:100%;accent-color:var(--gold)}
+  .diffpos{color:var(--mint);font-weight:900}.diffneg{color:var(--red);font-weight:900}
+  .scroll{max-height:300px;overflow:auto}
+  footer{color:var(--mut);font-size:13px;text-align:center;margin-top:6px}
+  @media(max-width:900px){.versus{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<!-- All five screens (Arena, Replay, Leaderboard, Version compare, Developer)
+     are rendered into #app by src/app.js from the deterministic duel engine. -->
+<div class="wrap" id="app"></div>
+<noscript><p style="text-align:center;padding:24px">BotArena needs JavaScript: the duel engine runs entirely in your browser, with no network requests.</p></noscript>
+<script type="module" src="./src/app.js"></script>
+</body>
+</html>
